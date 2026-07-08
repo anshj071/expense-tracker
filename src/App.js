@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './App.css';
+
+const API = 'https://expense-tracker-backend-ekxi.onrender.com';
 
 function App() {
   const [expenses, setExpenses] = useState([]);
@@ -7,6 +9,16 @@ function App() {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Food');
   const [total, setTotal] = useState(0);
+
+  useEffect(() => {
+    fetch(`${API}/expenses`)
+      .then(res => res.json())
+      .then(data => {
+        setExpenses(data);
+        const sum = data.reduce((acc, e) => acc + e.amount, 0);
+        setTotal(sum);
+      });
+  }, []);
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -17,10 +29,27 @@ function App() {
     }
 
     const newExpense = { name, amount: Number(amount), category };
-    setExpenses([...expenses, newExpense]);
-    setTotal(total + Number(amount));
-    setName('');
-    setAmount('');
+
+    fetch(`${API}/expenses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newExpense)
+    })
+      .then(res => res.json())
+      .then(data => {
+        setExpenses([...expenses, data]);
+        setTotal(total + Number(amount));
+        setName('');
+        setAmount('');
+      });
+  }
+
+  function handleDelete(id, amount) {
+    fetch(`${API}/expenses/${id}`, { method: 'DELETE' })
+      .then(() => {
+        setExpenses(expenses.filter(e => e.id !== id));
+        setTotal(total - amount);
+      });
   }
 
   return (
@@ -61,9 +90,10 @@ function App() {
       <div className="total">Total: ₹{total}</div>
 
       <ul className="expense-list">
-        {expenses.map((expense, index) => (
-          <li key={index}>
-            {expense.name} — ₹{expense.amount} ({expense.category})
+        {expenses.map((expense) => (
+          <li key={expense.id}>
+            <span>{expense.name} — ₹{expense.amount} ({expense.category})</span>
+            <button className="delete-btn" onClick={() => handleDelete(expense.id, expense.amount)}>Delete</button>
           </li>
         ))}
       </ul>
