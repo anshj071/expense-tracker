@@ -1,24 +1,49 @@
 import React, { useState, useEffect } from 'react';
+import { auth, googleProvider } from './firebase';
+import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import './App.css';
 
 const API = 'https://expense-tracker-backend-ekxi.onrender.com';
 
 function App() {
+  const [user, setUser] = useState(null);
   const [expenses, setExpenses] = useState([]);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Food');
   const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${API}/expenses`)
-      .then(res => res.json())
-      .then(data => {
-        setExpenses(data);
-        const sum = data.reduce((acc, e) => acc + e.amount, 0);
-        setTotal(sum);
-      });
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+    });
+    return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      fetch(`${API}/expenses?uid=${user.uid}`)
+        .then(res => res.json())
+        .then(data => {
+          setExpenses(data);
+          const sum = data.reduce((acc, e) => acc + e.amount, 0);
+          setTotal(sum);
+        });
+    } else {
+      setExpenses([]);
+      setTotal(0);
+    }
+  }, [user]);
+
+  function handleLogin() {
+    signInWithPopup(auth, googleProvider);
+  }
+
+  function handleLogout() {
+    signOut(auth);
+  }
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -28,7 +53,7 @@ function App() {
       return;
     }
 
-    const newExpense = { name, amount: Number(amount), category };
+    const newExpense = { name, amount: Number(amount), category, uid: user.uid };
 
     fetch(`${API}/expenses`, {
       method: 'POST',
@@ -52,9 +77,29 @@ function App() {
       });
   }
 
+  if (loading) return <div className="container"><p>Loading...</p></div>;
+
+  if (!user) {
+    return (
+      <div className="container">
+        <h1>Expense Tracker</h1>
+        <div className="card">
+          <h2>Sign in to continue</h2>
+          <button onClick={handleLogin}>Sign in with Google</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container">
-      <h1>Expense Tracker</h1>
+      <div className="header">
+        <h1>Expense Tracker</h1>
+        <div className="user-info">
+          <span>{user.displayName}</span>
+          <button className="logout-btn" onClick={handleLogout}>Logout</button>
+        </div>
+      </div>
 
       <div className="card">
         <h2>Add Expense</h2>
